@@ -52,6 +52,7 @@ Dhruva is a dock for GNOME Shell that you can shape the way you like. Keep it as
 - Real blur behind the dock and its popups, without banding on dark wallpapers.
 - Running indicators as dots, lines or Windows-style bars, with an optional coloured box behind running apps.
 - Notification badges on app icons.
+- Reorder the icons after the dock's right-side separator with <kbd>Ctrl</kbd> + drag.
 
 </details>
 

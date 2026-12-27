@@ -1019,6 +1019,11 @@
       <summary>Order of extension applets on the panel, changed with Ctrl + drag</summary>
     </key>
 
+    <key name="dock-module-order" type="as">
+      <default>[]</default>
+      <summary>Order of right-partition dock modules, changed with Ctrl + drag</summary>
+    </key>
+
     <key name="enable-context-menu" type="b">
         <default>true</default>
         <summary>Enable Context Menu on Dock Icons</summary>

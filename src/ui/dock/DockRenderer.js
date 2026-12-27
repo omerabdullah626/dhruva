@@ -41,6 +41,8 @@ import { resetMagnification, teardownMagnification } from '../magnifier/Magnifie
 import { isActorAlive, markActorDisposed, extractIconDominantColor } from '../../core/Utils.js';
 import { captureDockTransition, releaseRemovedItems, playDockTransition } from './DockTransitions.js';
 import { createSeparator, separatorPrefix, buildAppButton, buildFolderButton } from './DockItemBuilder.js';
+import { orderModuleItems, customFolderModuleKeys, mountModuleKey, partitionEndModuleItems, overflowSlotIndex } from './DockModuleOrder.js';
+import { shouldDeferDockRender } from '../../core/panel/ReorderLifecycle.js';
 
 
 const POST_CLICK_DELAY_MS = 860;
@@ -79,10 +81,6 @@ function _naturalSpan(actor, isVertical) {
 function _styleClassOf(actor) {
     if (!actor) return '';
     return actor.get_style_class_name ? (actor.get_style_class_name() || '') : (actor.style_class || '');
-}
-
-function _slugify(text) {
-    return (text || 'folder').toLowerCase().replace(/[^a-z0-9]/g, '-');
 }
 
 function _minimizedWindowItems(dockUI) {
@@ -345,7 +343,7 @@ function _computeDesiredState(dockUI) {
         for (let i = 0; i < mounts.length; i++) {
             const mount = mounts[i];
             endModuleKeys.push({
-                key: `dhruva-sys-mount-${i}-${_slugify(mount.get_name())}`,
+                key: mountModuleKey(mount.get_root().get_uri()),
                 type: 'module',
                 entity: 'mounts',
                 mountRef: mount,
@@ -357,10 +355,11 @@ function _computeDesiredState(dockUI) {
         ? (dockUI.folderManager.getCustomFolders() || [])
         : (Array.isArray(Settings.customFolders) ? Settings.customFolders : []);
 
+    const customFolderKeys = customFolderModuleKeys(customFolders);
     for (let idx = 0; idx < customFolders.length; idx++) {
         const f = customFolders[idx];
         endModuleKeys.push({
-            key: `dhruva-sys-custom-${idx}-${_slugify(f.name)}`,
+            key: customFolderKeys[idx],
             type: 'module',
             entity: 'custom',
             folderData: f,
@@ -375,11 +374,17 @@ function _computeDesiredState(dockUI) {
         endModuleKeys.push({ key: 'dhruva-grid-button', type: 'grid', entity: null });
     }
 
-    if (endModuleKeys.length > 0) {
+    const { transient, persistent } = partitionEndModuleItems(endModuleKeys);
+    const orderedEndModuleKeys = [
+        ...transient,
+        ...orderModuleItems(persistent, dockUI.settings.get_strv('dock-module-order')),
+    ];
+
+    if (orderedEndModuleKeys.length > 0) {
         if (Settings.showModuleSeparator) {
             desiredState.push({ key: 'dhruva-sep-end', type: 'separator', sepKind: 'module' });
         }
-        for (let i = 0; i < endModuleKeys.length; i++) desiredState.push(endModuleKeys[i]);
+        for (let i = 0; i < orderedEndModuleKeys.length; i++) desiredState.push(orderedEndModuleKeys[i]);
     }
 
     if (!extractClock && clockPos !== 'START' && showClock) {
@@ -511,7 +516,7 @@ function _trimSeparators(items) {
 
 function _insertOverflowSlot(items) {
     const slot = { key: OVERFLOW_BUTTON_KEY, type: 'overflow', entity: null };
-    const index = items.findIndex(item => item.key === 'dhruva-sep-end' || item.type === 'module');
+    const index = overflowSlotIndex(items);
     if (index >= 0) items.splice(index, 0, slot);
     else items.push(slot);
     return items;
@@ -771,7 +776,9 @@ function _buildItemActor(dockUI, item, iconSize, isVerticalDock, modsContext) {
 }
 
 function _renderDockFull(dockUI, transition) {
-    const { normalItems, overflowItems } = _partitionForOverflow(dockUI, _computeDesiredState(dockUI));
+    const desiredState = _computeDesiredState(dockUI);
+    dockUI._moduleOrderKeys = desiredState.filter(item => item.moduleOrderable).map(item => item.key);
+    const { normalItems, overflowItems } = _partitionForOverflow(dockUI, desiredState);
     if (transition) releaseRemovedItems(dockUI, transition, new Set(normalItems.map(item => item.key)));
     dockUI._draggedOutKey = null;
 
@@ -855,6 +862,7 @@ function _renderDockFull(dockUI, transition) {
         if (!actor) continue;
 
         actor._entityId = item.key;
+        actor._dockModuleOrderKey = item.moduleOrderable ? item.key : null;
         const visual = magnifierVisuals.get(item.key);
         if (visual) {
             actor.set_scale(visual.scaleX, visual.scaleY);
@@ -956,7 +964,7 @@ export function renderDock(dockUI, mode = 'incremental', forceRender = false) {
     }
     dockUI._initialRenderDone = true;
 
-    if (dockUI.actor._isDragging || dockUI._dropSettling) {
+    if (shouldDeferDockRender(dockUI)) {
         dockUI._pendingRender = true;
         return;
     }

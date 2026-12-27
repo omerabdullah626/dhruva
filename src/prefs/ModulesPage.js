@@ -25,6 +25,7 @@ import { gettext as _ } from 'resource:///org/gnome/Shell/Extensions/js/extensio
 
 import { onSettingChanged } from './SettingsSignals.js';
 import { userDataDir } from '../core/DataPaths.js';
+import { customFolderIdForEdit } from '../ui/dock/DockModuleOrder.js';
 import {
     fmt, addGroup, addGroupReset, showWhen, addSwitchRow, addSliderRow, addSegmentedRow, addColorRow,
 } from './PrefsWidgets.js';
@@ -492,6 +493,7 @@ export function buildModulesPage(prefs, window, settings) {
                 }
 
                 const itemData = {
+                    id: customFolderIdForEdit(folderToEdit, () => GLib.uuid_string_random()),
                     name: folderName,
                     path: folderPath,
                     icon: finalIcon
