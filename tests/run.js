@@ -31,8 +31,6 @@ import './LaunchMatcher.test.js';
 import './GpuLaunch.test.js';
 import './Presets.test.js';
 import './DesktopIcon.test.js';
-import './DockModuleOrder.test.js';
-import './ReorderLifecycle.test.js';
 
 
 System.exit(runAll() > 0 ? 1 : 0);

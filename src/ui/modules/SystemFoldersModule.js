@@ -22,7 +22,6 @@ import GLib from 'gi://GLib';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import { Settings } from '../../core/SettingsManager.js';
-import { customFolderModuleKeys, mountModuleKey } from '../dock/DockModuleOrder.js';
 
 
 export function buildSystemFoldersModule(dockUI, createBtn, toggleAppWindow) {
@@ -59,7 +58,7 @@ export function buildSystemFoldersModule(dockUI, createBtn, toggleAppWindow) {
     if (Settings.showMounts) {
         const volumeMonitor = Gio.VolumeMonitor.get();
         const mounts = volumeMonitor.get_mounts();
-        mounts.forEach(mount => {
+        mounts.forEach((mount, idx) => {
             const name = mount.get_name();
             const uri = mount.get_root().get_uri();
             const gicon = mount.get_icon() || Gio.ThemedIcon.new('drive-harddisk-symbolic');
@@ -68,8 +67,9 @@ export function buildSystemFoldersModule(dockUI, createBtn, toggleAppWindow) {
             const btn = createBtn(gicon, name, (b) => toggleAppWindow(uri, rootPath, name, b), rootPath);
             btn._modType = 'mounts';
             btn._mountUri = uri;
+            const slug = (name || 'mount').toLowerCase().replace(/[^a-z0-9]/g, '-');
             if (btn._delegate && btn._delegate.app) {
-                btn._delegate.app.get_id = () => mountModuleKey(uri);
+                btn._delegate.app.get_id = () => `dhruva-sys-mount-${idx}-${slug}`;
             }
             systemModules.push(btn);
         });
@@ -82,7 +82,6 @@ export function buildSystemFoldersModule(dockUI, createBtn, toggleAppWindow) {
         customFolders = Array.isArray(Settings.customFolders) ? Settings.customFolders : [];
     }
 
-    const customFolderKeys = customFolderModuleKeys(customFolders);
     customFolders.forEach((f, idx) => {
         const fPath = f.path || '/';
         let fName = f.name || _('Custom Folder');
@@ -98,7 +97,8 @@ export function buildSystemFoldersModule(dockUI, createBtn, toggleAppWindow) {
         btn._customFolderIndex = idx;
         btn._modType = `custom-${idx}`;
 
-        const customAppId = customFolderKeys[idx];
+        const cleanName = fName.toLowerCase().replace(/[^a-z0-9]/g, '-');
+        const customAppId = `dhruva-sys-custom-${idx}-${cleanName}`;
 
         if (btn._delegate && btn._delegate.app) {
             btn._delegate.app.get_id = () => customAppId;

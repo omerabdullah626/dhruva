@@ -21,7 +21,6 @@ import Clutter from 'gi://Clutter';
 
 import { moveWithSlide } from '../../ui/DragDrop.js';
 import { isActorAlive, getBoxVertical } from '../Utils.js';
-import { beginReorder, finishReorder, isPrimaryReorderRelease } from './ReorderLifecycle.js';
 
 
 const LIFT_SCALE = 1.1;
@@ -48,12 +47,12 @@ export default class AppletReorder {
         this._drag = null;
     }
 
-    watch(box, isMovable, options = {}) {
+    watch(box, isMovable) {
         this._boxes.add(box);
-        box.connectObject('captured-event', (_actor, event) => this._onPress(box, event, isMovable, options), this);
+        box.connectObject('captured-event', (_actor, event) => this._onPress(box, event, isMovable), this);
     }
 
-    _onPress(box, event, isMovable, options = {}) {
+    _onPress(box, event, isMovable) {
         if (this._drag || event.type() !== Clutter.EventType.BUTTON_PRESS || event.get_button() !== 1)
             return Clutter.EVENT_PROPAGATE;
         if ((event.get_state() & Clutter.ModifierType.CONTROL_MASK) === 0) return Clutter.EVENT_PROPAGATE;
@@ -68,13 +67,10 @@ export default class AppletReorder {
         const isVertical = getBoxVertical(box);
         this._drag = {
             box, item, isMovable, isVertical,
-            onReorder: options.onReorder,
-            getTargetIndex: options.getTargetIndex,
             prop: isVertical ? 'translation_y' : 'translation_x',
             grab: (isVertical ? y : x) - layoutCenter(box, item, isVertical),
         };
 
-        beginReorder(this._dockUI);
         if (this._dockUI && this._dockUI.autoHideManager) {
             this._dockUI.autoHideManager.show();
         }
@@ -99,7 +95,6 @@ export default class AppletReorder {
             return Clutter.EVENT_STOP;
         }
         if (type === Clutter.EventType.BUTTON_RELEASE) {
-            if (!isPrimaryReorderRelease(event.get_button())) return Clutter.EVENT_STOP;
             this._finish(true);
             return Clutter.EVENT_STOP;
         }
@@ -117,17 +112,14 @@ export default class AppletReorder {
         const pointer = (isVertical ? y : x) - grab;
         const others = box.get_children().filter(child => child !== item && isMovable(child) && child.visible);
         const slot = others.filter(child => layoutCenter(box, child, isVertical) < pointer).length;
-        const targetIndex = this._drag.getTargetIndex
-            ? this._drag.getTargetIndex(box, item, others, slot)
-            : slot;
-        if (box.get_children().indexOf(item) !== targetIndex) moveWithSlide(box, item, targetIndex, isVertical);
+        if (box.get_children().indexOf(item) !== slot) moveWithSlide(box, item, slot, isVertical);
 
         item[prop] = pointer - layoutCenter(box, item, isVertical);
     }
 
     _finish(isDropped) {
         global.stage.disconnectObject(this);
-        const { item, prop, onReorder } = this._drag;
+        const { item, prop } = this._drag;
         this._drag = null;
 
         if (isActorAlive(item)) {
@@ -140,7 +132,7 @@ export default class AppletReorder {
                 mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             });
         }
-        finishReorder(this._dockUI, isDropped, onReorder || this._onReorder);
+        if (isDropped) this._onReorder();
         if (this._dockUI && this._dockUI.autoHideManager) {
             this._dockUI.autoHideManager.scheduleCheck(150);
         }

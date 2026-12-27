@@ -29,8 +29,6 @@ import { BlurPanel } from '../blur/BlurPanel.js';
 import { StartMenu } from '../startmenu/StartMenu.js';
 import DockManager from '../../core/DockManager.js';
 import { updateLayout } from './DockLayoutEngine.js';
-import AppletReorder from '../../core/panel/AppletReorder.js';
-import { moduleInsertIndex, persistModuleOrder } from './DockModuleOrder.js';
 import ScrollManager from '../../core/ScrollManager.js';
 import { Settings } from '../../core/SettingsManager.js';
 import { isFullBarLayout, isStartMenuEnabled } from '../../core/LayoutMode.js';
@@ -95,7 +93,7 @@ const WATCHED_SETTINGS = [
     'panel-separator-height', 'panel-separator-color', 'panel-separator-opacity', 'grid-icon-color', 'custom-grid-icon',
     'custom-grid-icon-scale', 'use-old-grid-icon', 'app-folders', 'show-unpinned-apps',
     'desktop-btn-width', 'desktop-btn-opacity', 'desktop-btn-color', 'show-independent-in-overview',
-    'indicator-color-mode', 'autohide-animation-speed', 'window-effect-speed', 'dock-module-order'
+    'indicator-color-mode', 'autohide-animation-speed', 'window-effect-speed'
 ];
 
 const STYLE_SETTINGS = [
@@ -228,12 +226,6 @@ export default class DockUI {
 
         setBoxVertical(this.boxActor, this.dockPosition === 'LEFT' || this.dockPosition === 'RIGHT');
         this.boxActor._delegate = null;
-        this._moduleOrderKeys = [];
-        this._moduleReorder = new AppletReorder(() => {}, this);
-        this._moduleReorder.watch(this.boxActor, child => !Settings.lockIcons && Boolean(child._dockModuleOrderKey), {
-            onReorder: () => this._saveModuleOrder(),
-            getTargetIndex: (box, item, others, slot) => moduleInsertIndex(box.get_children(), item, others, slot),
-        });
 
         this.actor.add_child(this.bgActor);
         this.actor.add_child(this.boxActor);
@@ -259,20 +251,6 @@ export default class DockUI {
         };
 
         ScrollManager.setupDockScroll(this);
-    }
-
-    _saveModuleOrder() {
-        if (!this.boxActor || !this._moduleOrderKeys.length) return;
-
-        const available = new Set(this._moduleOrderKeys);
-        const currentOrder = this.settings.get_strv('dock-module-order');
-        const visibleOrder = this.boxActor.get_children()
-            .map(child => child._dockModuleOrderKey)
-            .filter(key => key && available.has(key));
-        const nextOrder = persistModuleOrder(this._moduleOrderKeys, currentOrder, visibleOrder);
-
-        if (nextOrder.length === currentOrder.length && nextOrder.every((key, index) => key === currentOrder[index])) return;
-        this.settings.set_strv('dock-module-order', nextOrder);
     }
 
     hasActivePopupOrDrag() {
@@ -937,10 +915,6 @@ export default class DockUI {
 
     destroy() {
         this._grabController.destroy();
-        if (this._moduleReorder) {
-            this._moduleReorder.release();
-            this._moduleReorder = null;
-        }
         global.stage.disconnectObject(this);
         global.stage.disconnectObject(this._launchUnpause);
         global.display.disconnectObject(this);
