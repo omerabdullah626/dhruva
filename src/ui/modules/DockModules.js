@@ -31,7 +31,8 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 import { applyIconFilter } from '../DragDrop.js';
 import { buildClockModule } from './ClockModule.js';
 import { buildTrashModule } from './TrashModule.js';
-import { userCacheDir } from '../../core/DataPaths.js';
+import { resolveDesktopIcon } from './DesktopIcon.js';
+import { userCacheDir, userDataDir } from '../../core/DataPaths.js';
 import { buildAppGridModule } from './AppGridModule.js';
 import ScrollManager from '../../core/ScrollManager.js';
 import { Settings } from '../../core/SettingsManager.js';
@@ -388,7 +389,10 @@ export function buildModules(dockUI, iconSize) {
         if (isPanelOrFullWidth()) {
             desktopModule = buildDesktopButtonModule(dockUI);
         } else {
-            desktopModule = createBtn('user-desktop', _('Show Desktop'), () => {
+            const customDesktopIcon = GLib.build_filenamev([userDataDir('icon'), 'monkey-launcher.png']);
+            const hasCustomDesktopIcon = GLib.file_test(customDesktopIcon, GLib.FileTest.IS_REGULAR);
+            const desktopIcon = resolveDesktopIcon(customDesktopIcon, hasCustomDesktopIcon);
+            desktopModule = createBtn(desktopIcon, _('Show Desktop'), () => {
                 toggleDesktop(dockUI);
             });
         }
