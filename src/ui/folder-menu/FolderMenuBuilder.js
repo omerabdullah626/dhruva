@@ -729,7 +729,8 @@ export class FolderMenuBuilder {
                     indProps,
                     indCount,
                     iconSize,
-                    isFocused
+                    isFocused,
+                    windows
                 );
                 dotBox.y_align = Clutter.ActorAlign.END;
                 iconWrapper.add_child(dotBox);

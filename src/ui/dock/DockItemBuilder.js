@@ -240,7 +240,7 @@ export function buildAppButton(dockUI, app, isRunning, finalActiveWindows, isFoc
     if (isIndicatorActive) {
         const indStyle = Settings.indicatorStyle || 'dot';
         const count = (indStyle === 'line' || indStyle === 'windows') ? 1 : finalActiveWindows.length;
-        dotBox = createIndicatorBox(dockUI.dockPosition, isVerticalDock, indProps, count, expandedDim, isFocused);
+        dotBox = createIndicatorBox(dockUI.dockPosition, isVerticalDock, indProps, count, expandedDim, isFocused, finalActiveWindows);
         appBox.add_child(dotBox);
     }
 

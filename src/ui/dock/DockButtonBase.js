@@ -159,7 +159,7 @@ export function counterScaleButtonIndicators(btn, dockPosition) {
     }
 }
 
-export function createIndicatorBox(dockPosition, isVerticalDock, indProps, count, expandedDim, isFocused = false) {
+export function createIndicatorBox(dockPosition, isVerticalDock, indProps, count, expandedDim, isFocused = false, windows = []) {
     let dotX = Clutter.ActorAlign.CENTER;
     let dotY = Clutter.ActorAlign.CENTER;
     if (dockPosition === 'BOTTOM') dotY = Clutter.ActorAlign.END;
@@ -185,14 +185,22 @@ export function createIndicatorBox(dockPosition, isVerticalDock, indProps, count
     const maxDots = Math.max(1, Math.floor((expandedDim + spacing) / (dotSize + spacing)));
     const numDots = Math.max(1, Math.min(count, maxDots));
 
-    // Keep the same window count on focus. Fit the pills into the available space.
+    let focusedIndex = -1;
+    let pillLength = dotSize;
     if (indStyle === 'dot' && isFocused) {
+        // Shell reorders windows on focus. Keep each dot in creation order.
+        const focus = global.display.get_focus_window();
+        const sequence = focus?.get_stable_sequence();
+        const index = windows.includes(focus)
+            ? windows.filter(win => win.get_stable_sequence() < sequence).length
+            : 0;
+        // The last visible dot represents any windows beyond the capacity.
+        focusedIndex = Math.min(index, numDots - 1);
+
         const target = Math.round(dotSize * 2.5);
-        const gaps = numDots - 1;
-        if (target * numDots + spacing * gaps > expandedDim) spacing = 2;
-        const length = Math.min(target, Math.floor((expandedDim - spacing * gaps) / numDots));
-        if (isVerticalDock) dh = length;
-        else dw = length;
+        const others = numDots - 1;
+        if (target + others * (dotSize + spacing) > expandedDim) spacing = 2;
+        pillLength = Math.min(target, expandedDim - others * (dotSize + spacing));
     }
 
     const dotBox = new St.BoxLayout({
@@ -215,7 +223,9 @@ export function createIndicatorBox(dockPosition, isVerticalDock, indProps, count
     const cleanStyle = stripIndicatorSize(indProps.style);
     for (let i = 0; i < numDots; i++) {
         const dot = new St.Widget({ reactive: false });
-        dot.set_size(dw, dh);
+        const focused = i === focusedIndex;
+        dot.set_size(focused && !isVerticalDock ? pillLength : dw,
+            focused && isVerticalDock ? pillLength : dh);
         dot.set_style(cleanStyle);
         dotBox.add_child(dot);
     }
@@ -333,7 +343,7 @@ attachHoverBackground.updateState = function (btn, isRunning, windows = [], indP
 
         if (isIndicatorActive) {
             const count = (indStyle === 'line' || indStyle === 'windows') ? 1 : Math.max(1, windows.length);
-            const dotBox = createIndicatorBox(dockUI.dockPosition, isVerticalDock, indProps, count, compactExpanded, isFocused);
+            const dotBox = createIndicatorBox(dockUI.dockPosition, isVerticalDock, indProps, count, compactExpanded, isFocused, windows);
             appBox.add_child(dotBox);
             btn._indicatorActor = dotBox;
         }
