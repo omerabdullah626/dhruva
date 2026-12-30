@@ -27,10 +27,11 @@ import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.j
 import { BlurPanel } from '../blur/BlurPanel.js';
 import { traceMenuPath } from '../shared/MenuShape.js';
 import { Settings } from '../../core/SettingsManager.js';
-import WorkspaceFilter from '../../core/WorkspaceFilter.js';
+import WorkspaceFilter, { filterTaskbarWindows } from '../../core/WorkspaceFilter.js';
 import { FrameTicker } from '../../core/FrameTicker.js';
 import { TimeoutTracker } from '../../core/TimeoutTracker.js';
 import { isPointerWithinDockBounds } from './MagnifierMath.js';
+import { compareWindowOrder } from '../dock/WindowOrder.js';
 import { resolveTooltipColors } from '../dock/DockThemeResolver.js';
 import { animateMinimize, animateRestore } from '../effects/WindowEffects.js';
 import { isActorAlive, setBoxVertical, getBoxVertical, hexToRgba } from '../../core/Utils.js';
@@ -238,7 +239,7 @@ export function populateTooltipContent(dockActor, btn, appName, settings) {
 
     let windows = [];
     if (btn._delegate && btn._delegate.app && btn._delegate.app.get_windows) {
-        windows = btn._delegate.app.get_windows() || [];
+        windows = filterTaskbarWindows(btn._delegate.app.get_windows() || []);
 
         if (windows.length > 0) {
             if (Settings.isolateMonitors && dockActor._dockUI) {
@@ -253,6 +254,9 @@ export function populateTooltipContent(dockActor, btn, appName, settings) {
         const thumbBox = new St.BoxLayout({ style: 'spacing: 12px; margin-top: 10px;' });
         setBoxVertical(thumbBox, false);
         const customSize = Settings.contextMenuSize || 200;
+
+        const dotStyle = (Settings.indicatorStyle || 'dot') === 'dot';
+        if (dotStyle) windows.sort(compareWindowOrder);
 
         windows.forEach(win => {
             const thumbContainer = new St.Widget({ layout_manager: new Clutter.BinLayout(), reactive: true });
@@ -349,6 +353,22 @@ export function populateTooltipContent(dockActor, btn, appName, settings) {
             });
 
             thumbContainer.add_child(thumbBtn);
+            if (dotStyle) {
+                // Shade the live clone without intercepting clicks or tinting the
+                // title and window controls. Hover and keyboard focus are separate.
+                const shade = new St.Widget({
+                    style_class: 'dhruva-preview-focus',
+                    reactive: false,
+                    x_expand: true,
+                    y_expand: true,
+                });
+                thumbContainer.add_child(shade);
+                const syncFocus = () => {
+                    shade.visible = win === global.display.get_focus_window();
+                };
+                global.display.connectObject('notify::focus-window', syncFocus, shade);
+                syncFocus();
+            }
             thumbContainer.add_child(labelBin);
             thumbContainer.add_child(controlsBin);
 
