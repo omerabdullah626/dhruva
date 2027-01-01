@@ -20,6 +20,7 @@
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 
+import { focusStyle } from './FocusStyle.js';
 import { focusedDotIndex } from './WindowOrder.js';
 import { Settings } from '../../core/SettingsManager.js';
 import { hexToRgba, setBoxVertical, isActorAlive } from '../../core/Utils.js';
@@ -69,9 +70,9 @@ function getPreviewBoxBaseAlpha() {
 }
 
 function restingBoxColor(indProps, isIndicatorActive) {
-    if (!isIndicatorActive) return 'transparent';
+    if (!isIndicatorActive || !Settings.highlightRunningApps) return 'transparent';
     if ((Settings.indicatorStyle || 'dot') === 'dot')
-        return previewBoxColor('#ffffff', getPreviewBoxBaseAlpha() * 0.4);
+        return previewBoxColor('#ffffff', Settings.inactiveAppOpacity / 100);
     if (Settings.hoverZoom) return 'transparent';
     return previewBoxColor(indProps?.indColor, getPreviewBoxBaseAlpha());
 }
@@ -82,7 +83,7 @@ function syncButtonBackground(btn, radius) {
     const bg = btn._hoverBg;
     if (btn._hasFocusTile) {
         bg.add_style_class_name('dhruva-app-focus');
-        bg.set_style(`border-radius: ${radius}px;`);
+        bg.set_style(focusStyle(Settings, radius));
         return;
     }
 
@@ -220,7 +221,7 @@ export function createIndicatorBox(dockPosition, isVerticalDock, indProps, count
     if (indStyle === 'dot' && isFocused) {
         focusedIndex = focusedDotIndex(windows, global.display.get_focus_window(), numDots);
 
-        const target = Math.round(dotSize * 2.5);
+        const target = Math.round(dotSize * Settings.focusedDotStretch);
         const others = numDots - 1;
         if (target + others * (dotSize + spacing) > expandedDim) spacing = 2;
         pillLength = Math.min(target, expandedDim - others * (dotSize + spacing));
@@ -320,7 +321,7 @@ attachHoverBackground.updateState = function (btn, isRunning, windows = [], indP
     const indStyle = Settings.indicatorStyle || 'dot';
 
     btn._hasRunningIndicator = isIndicatorActive;
-    btn._hasFocusTile = isIndicatorActive && isFocused && indStyle === 'dot';
+    btn._hasFocusTile = isIndicatorActive && isFocused && indStyle === 'dot' && Settings.highlightRunningApps;
     btn._indProps = indProps;
 
     const appBox = btn._appBox || btn.get_child();
